@@ -103,4 +103,32 @@ DO $$ BEGIN
         RAISE EXCEPTION 'Reader has unexpected effective storage privileges or ownership';
     END IF;
 END $$;
+DO $$ BEGIN
+    IF current_database() <> 'momentum' THEN
+        RAISE EXCEPTION 'Suggestion admin bootstrap requires the momentum database';
+    END IF;
+    -- Optional login: environments without momentum-admin-api skip this block.
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='momentum_suggestions_admin') THEN
+        RETURN;
+    END IF;
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='momentum_suggestions_admin' AND rolcanlogin)
+        OR EXISTS (SELECT FROM pg_roles WHERE rolname='momentum_suggestions_admin'
+                   AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolreplication))
+        OR EXISTS (SELECT FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member
+                   WHERE r.rolname='momentum_suggestions_admin') THEN
+        RAISE EXCEPTION 'Provision a non-administrative suggestion admin runtime login without memberships';
+    END IF;
+    REVOKE ALL ON DATABASE momentum FROM momentum_suggestions_admin;
+    GRANT CONNECT ON DATABASE momentum TO momentum_suggestions_admin;
+    REVOKE ALL ON SCHEMA public FROM momentum_suggestions_admin;
+    ALTER ROLE momentum_suggestions_admin NOINHERIT CONNECTION LIMIT 1;
+    ALTER ROLE momentum_suggestions_admin IN DATABASE momentum SET search_path = pg_catalog, _suggestions;
+    ALTER ROLE momentum_suggestions_admin IN DATABASE momentum SET statement_timeout = '10s';
+    ALTER ROLE momentum_suggestions_admin IN DATABASE momentum SET idle_in_transaction_session_timeout = '10s';
+    IF has_database_privilege('momentum_suggestions_admin', 'momentum', 'CREATE')
+        OR has_database_privilege('momentum_suggestions_admin', 'momentum', 'TEMP')
+        OR has_schema_privilege('momentum_suggestions_admin', 'public', 'CREATE') THEN
+        RAISE EXCEPTION 'Suggestion admin must not own the database or inherit CREATE/TEMP';
+    END IF;
+END $$;
 COMMIT;

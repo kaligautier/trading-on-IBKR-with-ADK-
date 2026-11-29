@@ -43,6 +43,9 @@ ALTER ROLE momentum_results_reader IN DATABASE momentum SET search_path TO 'pg_c
 ALTER ROLE momentum_results_reader IN DATABASE momentum SET statement_timeout TO '10s';
 ALTER ROLE momentum_results_reader IN DATABASE momentum SET idle_in_transaction_session_timeout TO '10s';
 ALTER ROLE momentum_results_reader IN DATABASE momentum SET default_transaction_read_only TO 'on';
+ALTER ROLE momentum_suggestions_admin IN DATABASE momentum SET search_path TO 'pg_catalog', '_suggestions';
+ALTER ROLE momentum_suggestions_admin IN DATABASE momentum SET statement_timeout TO '10s';
+ALTER ROLE momentum_suggestions_admin IN DATABASE momentum SET idle_in_transaction_session_timeout TO '10s';
 
 \unrestrict deepcopy
 \connect momentum
@@ -642,6 +645,7 @@ GRANT CREATE,CONNECT ON DATABASE momentum TO database_migrator;
 GRANT CONNECT ON DATABASE momentum TO momentum_sessions_writer;
 GRANT CONNECT ON DATABASE momentum TO momentum_results_writer;
 GRANT CONNECT ON DATABASE momentum TO momentum_results_reader;
+GRANT CONNECT ON DATABASE momentum TO momentum_suggestions_admin;
 
 GRANT USAGE ON SCHEMA _analysis TO momentum_results_writer;
 GRANT USAGE ON SCHEMA _analysis TO momentum_results_reader;
@@ -649,6 +653,7 @@ GRANT USAGE ON SCHEMA _analysis TO momentum_results_reader;
 GRANT USAGE ON SCHEMA _sessions TO momentum_sessions_writer;
 
 GRANT USAGE ON SCHEMA _suggestions TO momentum_results_reader;
+GRANT USAGE ON SCHEMA _suggestions TO momentum_suggestions_admin;
 
 GRANT SELECT,INSERT ON TABLE _analysis.analysis_results TO momentum_results_writer;
 GRANT SELECT ON TABLE _analysis.analysis_results TO momentum_results_reader;
@@ -709,12 +714,26 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE _sessions.sessions TO momentum_sessio
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE _sessions.user_states TO momentum_sessions_writer;
 
 GRANT SELECT ON TABLE _suggestions.ticker_suggestions TO momentum_results_reader;
+GRANT SELECT ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
 
 GRANT INSERT(symbol) ON TABLE _suggestions.ticker_suggestions TO momentum_results_reader;
+GRANT INSERT(symbol) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
 
 GRANT INSERT(reason) ON TABLE _suggestions.ticker_suggestions TO momentum_results_reader;
+GRANT INSERT(reason) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
+
+GRANT INSERT(status),UPDATE(status) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
 
 GRANT INSERT(suggested_by) ON TABLE _suggestions.ticker_suggestions TO momentum_results_reader;
+GRANT INSERT(suggested_by) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
+
+GRANT INSERT(source) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
+
+GRANT INSERT(reviewed_at),UPDATE(reviewed_at) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
+
+GRANT INSERT(reviewed_by),UPDATE(reviewed_by) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
+
+GRANT INSERT(review_reason),UPDATE(review_reason) ON TABLE _suggestions.ticker_suggestions TO momentum_suggestions_admin;
 
 \unrestrict deepcopy
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validate the shared 15-slot PostgreSQL connection budget (see
+# Validate the shared PostgreSQL connection budget (see
 # docs/database-connection-capacity.md). Run from anywhere; needs only jq.
 #   check.sh                               static budget and consumer settings
 #   check.sh --test                        the policy's own test cases

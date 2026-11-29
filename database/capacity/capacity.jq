@@ -1,4 +1,4 @@
-# Shared 15-slot PostgreSQL budget. Every function returns a list of error messages;
+# Shared PostgreSQL budget. Every function returns a list of error messages;
 # an empty list means the budget (and, when given, the live inventory) is safe.
 
 def available:

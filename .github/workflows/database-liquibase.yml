@@ -86,6 +86,10 @@ jobs:
             denied "$role" "$other" 'SELECT 1'
           done
           denied market_scanner_reader market_scanner 'SELECT * FROM _sessions.sessions'
+          denied momentum_suggestions_admin momentum 'SELECT 1 FROM _analysis.analysis_results'
+          denied momentum_suggestions_admin momentum 'DELETE FROM _suggestions.ticker_suggestions'
+          denied momentum_suggestions_admin momentum 'UPDATE _suggestions.ticker_suggestions SET symbol = symbol'
+          denied momentum_suggestions_admin market_scanner 'SELECT 1'
           [[ "$(as market_scanner_reader market_scanner 'SELECT count(*) FROM _analysis.market_scans')" == 0 ]]
           for domain in market_scanner momentum; do
             [[ "$(as database_migrator "$domain" "SELECT count(*) FROM information_schema.schemata WHERE schema_name IN ('_analysis', '_sessions', 'liquibase')")" == 3 ]]
@@ -96,7 +100,8 @@ jobs:
           set -uo pipefail
           admin() { docker exec -i "$PG" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$1"; }
           for pair in market_scanner:market_scanner_writer market_scanner:market_scanner_reader \
-                      momentum:momentum_sessions_writer momentum:momentum_results_writer momentum:momentum_results_reader; do
+                      momentum:momentum_sessions_writer momentum:momentum_results_writer momentum:momentum_results_reader \
+                      momentum:momentum_suggestions_admin; do
             domain=${pair%%:*} role=${pair#*:}
             for attribute in NOLOGIN REPLICATION; do
               echo "ALTER ROLE $role $attribute;" | admin postgres

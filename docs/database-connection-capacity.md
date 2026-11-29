@@ -1,7 +1,8 @@
-# Shared PostgreSQL capacity: 15 total connections
+# Shared PostgreSQL capacity: 20 total connections
 
-The observed server has 15 connections, 3 superuser-reserved slots and no other
-reserved slots. Ordinary consumers therefore share **12** slots. Live administrator inspection also found one provider client
+The observed server has 20 connections (checked with `pg_settings` on 2026-11-29),
+3 superuser-reserved slots and no other reserved slots. Ordinary consumers therefore
+share **17** slots; 3 stay unallocated. Live administrator inspection also found one provider client
 connection. Runtime and migrations therefore use separate phases. The executable
 contract is `database/capacity/budget.json`; validate it with
 `database/capacity/check.sh` (jq only; `just capacity` also runs its policy tests, and
@@ -17,12 +18,13 @@ admission attempts, not just active SQL statements.
 | Momentum results writer | 2 | One admitted workflow/result/memory connection; one admission probe |
 | Momentum sessions writer | 1 | One admitted workflow's ADK sessions |
 | Momentum reader | 1 | One reader pool |
+| Momentum suggestions admin | 1 | One operator review pool (momentum-admin-api, one instance) |
 | LiteLLM | 2 | Admin and inference gateway, one connection each |
 | Aiven internal client | 1 | Counted conservatively in ordinary capacity |
 | database_migrator | 1 offline only | All application connections must first drain |
 | Operator | 1 | Inventory/diagnostic connection |
 | PostgreSQL superuser reserve | 3 | Unavailable to application logins |
-| **Runtime total** | **15** | 10 application + 1 provider + 1 operator + 3 reserve |
+| **Runtime total** | **16 of 20** | 11 application + 1 provider + 1 operator + 3 reserve |
 | **Migration total** | **6** | 1 migrator + 1 provider + 1 operator + 3 reserve |
 
 The Scanner HTTP and scheduled entry points share one database advisory lock.

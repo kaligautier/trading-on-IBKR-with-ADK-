@@ -4,13 +4,16 @@ include "capacity";
 $budget[0] as $b
 | ($b | {full_visibility: true, server, unallocated_client_connections: 1, ingress_and_dispatch_paused: true,
          roles: ({} + .roles + {database_migrator: 1} | map_values({connection_limit: ., superuser: false, connections: 0}))}) as $live
-| def live($release; $phase): inventory_errors($live; $release; $phase);
+# Free ordinary slots after the application peak, operator and provider allowances.
+| ($b | summary | .ordinary_slots - .application_peak - .operator - .provider) as $headroom
+| def headroom: $headroom;
+  def live($release; $phase): inventory_errors($live; $release; $phase);
   def sources: source_errors($domains[0]; [$scanner, $reader, $momentum_api]; $litellm);
   [ {name: "current budget keeps the operator and migration slots", got: ($b | budget_errors + sources), want: []},
     {name: "summary", got: ($b | summary),
-     want: {application_peak: 10, ordinary_slots: 12, operator: 1, migration: 1, provider: 1, migration_mode: "offline"}},
+     want: {application_peak: 11, ordinary_slots: 17, operator: 1, migration: 1, provider: 1, migration_mode: "offline"}},
     (("litellm", "market_scanner_writer", "momentum_results_reader") as $role
-     | {name: "larger \($role) pool exhausts the server", got: ($b | .roles[$role] += 1 | budget_errors),
+     | {name: "larger \($role) pool exhausts the server", got: ($b | .roles[$role] += headroom + 1 | budget_errors),
         want: ["Global connection budget exceeds ordinary server capacity"]}),
     {name: "rolling release", got: ($b | .release_mode = "rolling" | budget_errors),
      want: ["Overlapping release mode is outside the reviewed capacity"]},
@@ -18,11 +21,11 @@ $budget[0] as $b
      want: ["Connection limits must be nonnegative integers"]},
     {name: "consumer above its roles", got: ($b | .consumers.scanner.active = 3 | budget_errors),
      want: ["Consumer exceeds its role allocation"]},
-    {name: "uncounted role", got: ($b | .roles.extra = 1 | .server.max_connections = 16 | budget_errors),
+    {name: "uncounted role", got: ($b | .roles.extra = 1 | budget_errors),
      want: ["Every runtime role must be counted exactly once"]},
     {name: "clean runtime inventory", got: ($b | live([]; "runtime")), want: []},
     (({key: "hidden", value: {full_visibility: false}, want: "Provider/client visibility is incomplete; rollout blocked"},
-     {key: "provider", value: {unallocated_client_connections: 2}, want: "Unallocated provider/client connections consume headroom"},
+     {key: "provider", value: {unallocated_client_connections: (headroom + $b.provider_allowance + 1)}, want: "Unallocated provider/client connections consume headroom"},
      {key: "server", value: {server: ($b.server | .superuser_reserved_connections = 4)}, want: "Observed server settings differ from the reviewed budget"})
     | . as $m | {name: "inventory \($m.key)", got: ($b | inventory_errors($live + $m.value; []; "runtime")), want: [$m.want]}),
     (({key: "superuser", value: {superuser: true}}, {key: "role_limit", value: {connection_limit: 12}})

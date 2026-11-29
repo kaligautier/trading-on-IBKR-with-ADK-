@@ -30,7 +30,7 @@ database/
     prepare.sql                # database_migrator: the owned liquibase schema
     verify.sh                  # Read-only baseline/current checks (psql, jq)
     liquibase.sh               # Liquibase CLI as database_migrator, from a private env file
-  capacity/                    # Shared 15-connection budget (jq)
+  capacity/                    # Shared connection budget (jq)
 ```
 
 Only the domain entry points above are supported. The superseded shared-database,
