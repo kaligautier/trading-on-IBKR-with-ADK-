@@ -37,11 +37,13 @@ else
         COMMAND_PREFIX=""
     fi
 
+    # Cloud Run sends SIGKILL 10 s after SIGTERM: finish requests and close the pool first.
     exec ${COMMAND_PREFIX} gunicorn ${APP_MODULE} \
         --bind ${HOST}:${PORT} \
         --worker-class uvicorn.workers.UvicornWorker \
         --workers 1 \
         --timeout 600 \
+        --graceful-timeout 8 \
         --access-logfile - \
         --log-config ${LOG_CONFIG}
 fi
