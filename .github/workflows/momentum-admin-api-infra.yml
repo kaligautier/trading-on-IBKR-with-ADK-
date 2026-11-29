@@ -1,0 +1,31 @@
+name: Momentum admin API infrastructure
+on:
+  pull_request:
+    paths:
+      - 'infra/momentum-admin-api/**'
+      - '.github/workflows/momentum-admin-api-infra.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'infra/momentum-admin-api/**'
+      - '.github/workflows/momentum-admin-api-infra.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: momentum-admin-api-infra-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  infrastructure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
+        with:
+          terraform_version: '1.14.4'
+          terraform_wrapper: false
+      - run: terraform -chdir=infra/momentum-admin-api fmt -check -recursive
+      - run: terraform -chdir=infra/momentum-admin-api init -backend=false -input=false -lockfile=readonly
+      - run: terraform -chdir=infra/momentum-admin-api validate
+      - run: terraform -chdir=infra/momentum-admin-api test
