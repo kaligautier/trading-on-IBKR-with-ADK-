@@ -1,4 +1,4 @@
-"""Validate the shared 15-slot budget; live/release checks require full visibility."""
+"""Validate the shared connection budget; live/release checks require full visibility."""
 
 import argparse
 import ast

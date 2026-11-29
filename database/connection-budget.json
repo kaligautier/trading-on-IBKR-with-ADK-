@@ -1,6 +1,6 @@
 {
   "server": {
-    "max_connections": 15,
+    "max_connections": 20,
     "superuser_reserved_connections": 3,
     "reserved_connections": 0
   },
@@ -12,7 +12,8 @@
     "momentum_sessions_writer": 1,
     "momentum_results_writer": 2,
     "momentum_results_reader": 1,
-    "litellm": 2
+    "litellm": 2,
+    "momentum_suggestions_admin": 1
   },
   "consumers": {
     "scanner": {
@@ -49,6 +50,13 @@
         "litellm"
       ],
       "active": 2,
+      "admission": 0
+    },
+    "momentum_admin": {
+      "roles": [
+        "momentum_suggestions_admin"
+      ],
+      "active": 1,
       "admission": 0
     }
   },

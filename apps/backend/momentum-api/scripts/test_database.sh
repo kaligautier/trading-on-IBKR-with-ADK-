@@ -19,6 +19,7 @@ CREATE ROLE database_migrator LOGIN PASSWORD 'local-only';
 CREATE ROLE momentum_results_writer LOGIN PASSWORD 'local-only';
 CREATE ROLE momentum_sessions_writer LOGIN PASSWORD 'local-only';
 CREATE ROLE momentum_results_reader LOGIN PASSWORD 'local-only';
+CREATE ROLE momentum_suggestions_admin LOGIN PASSWORD 'local-only';
 CREATE DATABASE momentum;
 REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
 REVOKE CONNECT ON DATABASE template1 FROM PUBLIC;

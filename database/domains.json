@@ -23,7 +23,8 @@
     "runtime_roles": {
       "momentum_sessions_writer": 1,
       "momentum_results_writer": 2,
-      "momentum_results_reader": 1
+      "momentum_results_reader": 1,
+      "momentum_suggestions_admin": 1
     }
   },
   "litellm": {
