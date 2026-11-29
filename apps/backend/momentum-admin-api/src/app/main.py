@@ -85,7 +85,12 @@ def _jwt_email(token: str) -> str | None:
 def reviewer(request: Request) -> str:
     """Return the operator identity, or refuse the request."""
     settings: Settings = request.app.state.settings
-    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    credential = request.headers.get("authorization", "")
+    if settings.AUTH_MODE == "cloud_run":
+        # When both are sent, Cloud Run verifies only this one and passes
+        # Authorization through unchecked: never take an identity from that.
+        credential = request.headers.get("x-serverless-authorization", credential)
+    scheme, _, token = credential.partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise HTTPException(401, "Bearer credential required")
     if settings.AUTH_MODE == "token":

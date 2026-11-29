@@ -12,29 +12,14 @@ suggestions made through the public MCP. It does not start analyses.
 | `POST /v1/suggestions/{id}/reject` `{"reason": "..."}` | Reject; a reason is required. |
 | `GET /health`, `GET /ready` | Liveness; readiness checks the database. |
 
-`reviewed_by` records the operator's Google email, read from the identity token
-Cloud Run IAM has already verified. `suggested_by` stores only a SHA-256
-fingerprint. Locally, `AUTH_MODE=token` with an `API_TOKEN` of 16+ characters
-records `local-operator`.
-
-## Database access
-
-The dedicated `momentum_suggestions_admin` login has `CONNECTION LIMIT 1` and the
-service runs one instance with a one-connection pool (`database/connection-budget.json`).
-Migration `003-suggestion-review.sql` grants it SELECT, column INSERT and UPDATE of
-the review columns only: no DELETE, no symbol change, no access to analyses.
-
-## Call it
-
-```sh
-URL=$(terraform -chdir=infra/momentum-admin-api output -raw service_url)
-TOKEN=$(gcloud auth print-identity-token)
-curl -s -H "Authorization: Bearer $TOKEN" "$URL/v1/suggestions"
-curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"symbol":"NVDA","reason":"Nasdaq 100 top 10"}' "$URL/v1/tickers"
-```
-
+`reviewed_by` is the operator's email from the ID token Cloud Run IAM verified
+(`X-Serverless-Authorization` when sent, since Cloud Run then leaves
+`Authorization` unchecked). `suggested_by` stores a SHA-256 fingerprint only.
+Locally, `AUTH_MODE=token` with an `API_TOKEN` records `local-operator`.
+The `momentum_suggestions_admin` login has one connection, matched by one instance
+with a one-connection pool (`database/capacity/budget.json`). It cannot delete,
+change a symbol or read analyses (migration `003-suggestion-review.sql`).
+Call it with `-H "Authorization: Bearer $(gcloud auth print-identity-token)"`.
 Deployment: [infra/momentum-admin-api](../../../infra/momentum-admin-api/README.md).
-
 Develop: `uv run --frozen pytest`; with the momentum-api fixture started
 (`../momentum-api/scripts/test_database.sh start`), add `MOMENTUM_ADMIN_TEST_DATABASE=1`.

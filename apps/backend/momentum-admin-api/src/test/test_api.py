@@ -179,29 +179,31 @@ def jwt(claims: dict) -> str:
     return f"e30.{payload.decode()}.SIGNATURE_REMOVED_BY_GOOGLE"
 
 
-async def should_record_the_cloud_run_caller_email(monkeypatch, repo):
+@pytest.fixture
+async def cloud_run(monkeypatch, repo):
     monkeypatch.setenv("K_SERVICE", "momentum-admin-api")
     app = create_app(settings(AUTH_MODE="cloud_run", API_TOKEN=""), repo)
+    transport = httpx.ASGITransport(app=app)
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://admin"
-        ) as http,
+        httpx.AsyncClient(transport=transport, base_url="http://admin") as http,
     ):
-        ok = await http.post(
-            "/v1/tickers",
-            json={"symbol": "GOOGL"},
-            headers={"Authorization": f"Bearer {jwt({'email': 'ops@example.com'})}"},
+        yield http
+
+
+def bearer(**claims: str) -> str:
+    return f"Bearer {jwt(claims)}"
+
+
+async def should_record_the_cloud_run_caller_email(cloud_run):
+    headers = {"Authorization": bearer(email="ops@example.com")}
+    ok = await cloud_run.post("/v1/tickers", json={"symbol": "GOOGL"}, headers=headers)
+    assert ok.json()["reviewed_by"] == "ops@example.com"
+    for credential, status in ((bearer(), 403), ("Bearer a.b!.c", 403)):
+        response = await cloud_run.get(
+            "/v1/suggestions", headers={"Authorization": credential}
         )
-        assert ok.json()["reviewed_by"] == "ops@example.com"
-        anonymous = await http.get(
-            "/v1/suggestions", headers={"Authorization": f"Bearer {jwt({})}"}
-        )
-        assert anonymous.status_code == 403
-        garbage = await http.get(
-            "/v1/suggestions", headers={"Authorization": "Bearer a.b!.c"}
-        )
-        assert garbage.status_code == 403
+        assert response.status_code == status
 
 
 @pytest.mark.parametrize(
@@ -260,3 +262,15 @@ async def should_hide_storage_failures(client, repo, monkeypatch):
 def should_reject_malformed_database_options(url):
     with pytest.raises(ValidationError):
         settings(DATABASE_URL=url)
+
+
+async def should_ignore_an_authorization_header_cloud_run_did_not_verify(cloud_run):
+    # With both headers, Cloud Run verifies only X-Serverless-Authorization.
+    headers = {
+        "X-Serverless-Authorization": bearer(email="me@x.io"),
+        "Authorization": bearer(email="victim@x.io"),
+    }
+    response = await cloud_run.post(
+        "/v1/tickers", json={"symbol": "META"}, headers=headers
+    )
+    assert response.json()["reviewed_by"] == "me@x.io"
