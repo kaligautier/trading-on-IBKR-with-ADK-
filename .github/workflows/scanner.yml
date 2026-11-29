@@ -3,6 +3,9 @@ name: Scanner checks
 on:
   pull_request:
     paths:
+      - 'apps/backend/market-scanner-api/**'
+      - 'database/**'
+      - '.github/actions/domain-database/**'
       - 'apps/backend/market-scanner-adk/**'
       - 'infra/**'
       - '.github/workflows/scanner.yml'
@@ -11,6 +14,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'apps/backend/market-scanner-api/**'
+      - 'database/**'
+      - '.github/actions/domain-database/**'
       - 'apps/backend/market-scanner-adk/**'
       - 'infra/**'
       - '.github/workflows/scanner.yml'
@@ -49,6 +55,91 @@ jobs:
         run: TZ=UTC uv run --no-sync pytest -q src/test/unit
       - name: Verify locked ADK and OpenTelemetry compatibility offline
         run: uv run --no-sync python ../../../.github/scripts/verify_adk_telemetry.py
+
+  database:
+    # Scanner and reader tests on the domain database migrated by the Liquibase CLI.
+    # The reader test reads the report the scanner tests write, so they run in order.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      TZ: UTC
+      PGSSLMODE: disable
+      RUN_DOMAIN_TESTS: '1'
+      SHARED: deepcopy-current-scanner-tests
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/domain-database
+        with:
+          domains: market_scanner
+      - name: Start the disposable PostgreSQL for shared-root migration tests
+        run: |
+          set -euo pipefail
+          docker run --detach --rm --name "$SHARED" --label org.deepcopy.scanner-tests=true \
+            --publish 127.0.0.1:55466:5432 --env POSTGRES_PASSWORD=local-test-only \
+            postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+          for attempt in $(seq 60); do
+            docker exec "$SHARED" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Start the admission (15 slots) and TLS PostgreSQL servers for worker tests
+        run: |
+          set -euo pipefail
+          image=postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+          docker run --detach --rm --name worker-admission --publish 127.0.0.1:55474:5432 \
+            --env POSTGRES_PASSWORD=domain-test-only "$image" \
+            -c max_connections=15 -c superuser_reserved_connections=3
+          tls="$RUNNER_TEMP/worker-tls" && mkdir -p "$tls"
+          for name in server untrusted; do
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+              -addext subjectAltName=DNS:localhost \
+              -keyout "$tls/$name.key" -out "$tls/$name.pem" 2>/dev/null
+          done
+          docker create --name worker-tls --publish 127.0.0.1:55473:5432 \
+            --env POSTGRES_PASSWORD=domain-test-only "$image" bash -c \
+            'chown postgres:postgres /tmp/server.*; chmod 600 /tmp/server.key; exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/server.pem -c ssl_key_file=/tmp/server.key' >/dev/null
+          docker cp "$tls/server.pem" worker-tls:/tmp/server.pem
+          docker cp "$tls/server.key" worker-tls:/tmp/server.key
+          docker start worker-tls >/dev/null
+          for server in worker-admission worker-tls; do
+            for attempt in $(seq 60); do
+              docker exec "$server" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1 && break
+              [[ "$attempt" == 60 ]] && { docker logs "$server"; exit 1; }
+              sleep 1
+            done
+          done
+          docker exec -i worker-admission psql -X -q -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+          CREATE DATABASE market_scanner;
+          CREATE ROLE market_scanner_writer LOGIN PASSWORD 'domain-test-only' CONNECTION LIMIT 2;
+          SQL
+          {
+            echo "WORKER_ADMISSION_TEST_URL=postgresql://market_scanner_writer:domain-test-only@127.0.0.1:55474/market_scanner"
+            echo "WORKER_TLS_TEST_URL=postgresql://postgres:domain-test-only@localhost:55473/postgres?sslmode=verify-full"
+            echo "WORKER_TLS_TEST_CA=$tls/server.pem"
+            echo "WORKER_TLS_UNTRUSTED_CA=$tls/untrusted.pem"
+          } >> "$GITHUB_ENV"
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: '0.9.17'
+          enable-cache: true
+      - name: Scanner tests, including the database ones
+        working-directory: apps/backend/market-scanner-adk
+        env:
+          MARKET_SHARED_TEST_DATABASE_URL: postgresql://postgres:local-test-only@127.0.0.1:55466/postgres
+          MARKET_SHARED_TEST_CONTAINER: ${{ env.SHARED }}
+        run: |
+          uv sync --locked --python 3.12
+          uv run --no-sync pytest -q --tb=short src/test
+      - name: Reader tests, including the one reading the scanner report
+        working-directory: apps/backend/market-scanner-api
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:local-test-only@127.0.0.1:55466/scanner_reader_test
+        run: |
+          docker exec "$SHARED" createdb -U postgres scanner_reader_test
+          uv sync --locked --python 3.12
+          uv run --frozen pytest -q --tb=short src/test
 
   infrastructure:
     runs-on: ubuntu-24.04
