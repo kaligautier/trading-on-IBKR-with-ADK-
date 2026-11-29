@@ -73,6 +73,12 @@ async def create_session_service(database_url: str) -> DatabaseSessionService:
                     "search_path": "_sessions, pg_catalog",
                     "statement_timeout": "30000",
                     "idle_in_transaction_session_timeout": "30000",
+                    # Free a dead client slot in ~90 s (Aiven default: ~4 min)
+                    # and stop work for a client that disconnected mid-query.
+                    "tcp_keepalives_idle": "60",
+                    "tcp_keepalives_interval": "10",
+                    "tcp_keepalives_count": "3",
+                    "client_connection_check_interval": "10000",
                 },
             },
         )
