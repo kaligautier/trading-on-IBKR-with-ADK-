@@ -1,5 +1,5 @@
 --liquibase formatted sql
---changeset deepcopy:momentum-suggestion-review-20261129
+--changeset deepcopy:momentum-suggestion-review-20261129 splitStatements:false
 --comment: Operator review of ticker suggestions; grants apply once the admin login exists.
 DO $$ BEGIN
     IF EXISTS (SELECT FROM pg_roles WHERE rolname='momentum_suggestions_admin') THEN

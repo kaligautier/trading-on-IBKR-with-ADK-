@@ -1,5 +1,5 @@
 {
-  "source_digest": "92d6f5a7faa4b71922a477c246da748c3ed67e4f3a44d5ce8f1152b3ca6ec2a9",
+  "source_digest": "cb31285ca72d94ba2fd7a05cd1bfb9c152904558854e02e3e06ea1ab9bf8d78e",
   "fingerprint": "54b6a7c2a6d16a17c81ae96cef421a7638f87b8a9afa6fb92b8d813f24dd6a21",
   "changesets": [
     {
@@ -30,7 +30,7 @@
       "id": "momentum-suggestion-review-20261129",
       "author": "deepcopy",
       "filename": "domains/momentum/migrations/003-suggestion-review.sql",
-      "md5sum": "9:d3504c305e438790dc177c54bd7454ec"
+      "md5sum": "9:5751e46ff377553797d3ceff08716b7b"
     },
     {
       "id": "momentum-trader-ratio-text-001",
