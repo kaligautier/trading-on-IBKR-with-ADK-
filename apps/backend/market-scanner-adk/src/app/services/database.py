@@ -23,6 +23,8 @@ def get_engine() -> AsyncEngine:
             max_overflow=0,
             pool_timeout=settings.DATABASE_POOL_TIMEOUT,
             pool_pre_ping=True,
+            # Renew connections before network middleboxes silently drop them.
+            pool_recycle=1800,
             hide_parameters=True,
             connect_args={
                 "ssl": tls,
@@ -31,6 +33,12 @@ def get_engine() -> AsyncEngine:
                     "application_name": "market-scanner-adk",
                     "statement_timeout": "30000",
                     "idle_in_transaction_session_timeout": "30000",
+                    # Free a dead client slot in ~90 s (Aiven default: ~4 min)
+                    # and stop work for a client that disconnected mid-query.
+                    "tcp_keepalives_idle": "60",
+                    "tcp_keepalives_interval": "10",
+                    "tcp_keepalives_count": "3",
+                    "client_connection_check_interval": "10000",
                 },
             },
         )
