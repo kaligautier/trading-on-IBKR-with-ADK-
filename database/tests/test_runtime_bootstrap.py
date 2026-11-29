@@ -75,6 +75,7 @@ def postgres():
             "momentum_sessions_writer",
             "momentum_results_writer",
             "momentum_results_reader",
+            "momentum_suggestions_admin",
         ):
             setup += f"CREATE ROLE {role} LOGIN;"
         assert sql("postgres", setup).returncode == 0
@@ -91,6 +92,7 @@ def postgres():
         ("momentum", "momentum_sessions_writer"),
         ("momentum", "momentum_results_writer"),
         ("momentum", "momentum_results_reader"),
+        ("momentum", "momentum_suggestions_admin"),
     ],
 )
 @pytest.mark.parametrize("attribute", ["NOLOGIN", "REPLICATION"])

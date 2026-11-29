@@ -152,6 +152,7 @@ def reset():
         ("momentum_sessions_writer", 4),
         ("momentum_results_writer", 4),
         ("momentum_results_reader", 2),
+        ("momentum_suggestions_admin", 2),
     ):
         sql(
             "postgres",
