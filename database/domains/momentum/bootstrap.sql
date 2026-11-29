@@ -107,6 +107,10 @@ DO $$ BEGIN
     IF current_database() <> 'momentum' THEN
         RAISE EXCEPTION 'Suggestion admin bootstrap requires the momentum database';
     END IF;
+    -- Optional login: environments without momentum-admin-api skip this block.
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='momentum_suggestions_admin') THEN
+        RETURN;
+    END IF;
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='momentum_suggestions_admin' AND rolcanlogin)
         OR EXISTS (SELECT FROM pg_roles WHERE rolname='momentum_suggestions_admin'
                    AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolreplication))
