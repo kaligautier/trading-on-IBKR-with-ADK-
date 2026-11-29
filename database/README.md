@@ -190,10 +190,11 @@ up to date). It then compares, for every domain that has them:
   role settings (`search_path`, timeouts).
 - `history.tsv`: `id`, `author`, `filename` and `md5sum` of every applied changeset.
 
-Finally `ci/access-policy.sh` connects as each runtime login of `domains.json`. A login
-reaches only its own database, cannot create tables or read the Liquibase history, and
-only the session writers can read `_sessions`. Each domain's bootstrap must also refuse
-a runtime login made `NOLOGIN` or `REPLICATION`.
+The same workflow's `Database safety` job proves the SQL-level guarantees with `psql`.
+The session writers cannot create tables, change ADK metadata, read the Liquibase
+history or reach the other database, and the scanner reader cannot read `_sessions`.
+Each domain's bootstrap must refuse a runtime login made `NOLOGIN` or `REPLICATION`.
+The legacy trader-ratio rollback must keep `TEXT`, long values and the deployed checksum.
 
 After adding a migration, regenerate both files from a fresh local replay and review
 the diff: run the `domain-database` action's script
@@ -205,17 +206,17 @@ at Aiven. Application workflows reuse the same action for their database tests.
 
 ## Required merge check
 
-`Liquibase migrations` runs on **every PR**, on pushes to `main` and on manual
-dispatch. It has no path filter, conditional job or continue-on-error step, so
-documentation-only PRs emit it too. Require this exact check name, from the GitHub
-Actions app, in `main` branch protection in place of the former `Database migrations`
-check. Keep strict/up-to-date validation and the other required checks. Open PRs
-based on an older workflow need an update/rebase to emit it.
+`Liquibase migrations` and `Database safety` run on **every PR**, on pushes to `main`
+and on manual dispatch. Their workflow has no path filter, conditional job or
+continue-on-error step, so documentation-only PRs emit them too. Require both exact
+check names, from the GitHub Actions app, in `main` branch protection in place of the
+former `Database migrations` check. Keep strict/up-to-date validation and the other
+required checks. Open PRs based on an older workflow need an update/rebase to emit them.
 
 ## Local verification
 
 Run the same steps as CI on a local Docker daemon: the `domain-database` action's
-script, then `NAME=<container> PASSWORD=domain-test-only database/ci/access-policy.sh`.
+script, then the `run` scripts of the workflow's jobs against that container.
 Each application documents its own database tests; their workflows start the same
 action. Local containers listen only on `127.0.0.1` and disable TLS; remote management
 requires certificate and hostname verification. No providers or LLMs are called.
