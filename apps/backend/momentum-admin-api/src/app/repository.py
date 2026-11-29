@@ -68,6 +68,7 @@ def create_engine(settings: Settings) -> AsyncEngine:
         max_overflow=0,
         pool_timeout=settings.DATABASE_POOL_TIMEOUT,
         pool_pre_ping=True,
+        pool_recycle=1800,
         hide_parameters=True,
         connect_args={
             "ssl": tls,
@@ -76,6 +77,11 @@ def create_engine(settings: Settings) -> AsyncEngine:
                 "application_name": "momentum-admin-api",
                 "statement_timeout": "10000",
                 "idle_in_transaction_session_timeout": "10000",
+                # Free a dead client slot in ~90 s (Aiven default: ~4 min).
+                "tcp_keepalives_idle": "60",
+                "tcp_keepalives_interval": "10",
+                "tcp_keepalives_count": "3",
+                "client_connection_check_interval": "10000",
             },
         },
     )

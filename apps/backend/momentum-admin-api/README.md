@@ -36,12 +36,5 @@ curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
 
 Deployment: [infra/momentum-admin-api](../../../infra/momentum-admin-api/README.md).
 
-## Develop
-
-```sh
-uv sync --frozen
-uv run --frozen pytest
-bash ../momentum-api/scripts/test_database.sh start
-MOMENTUM_ADMIN_TEST_DATABASE=1 uv run --frozen pytest
-bash ../momentum-api/scripts/test_database.sh stop
-```
+Develop: `uv run --frozen pytest`; with the momentum-api fixture started
+(`../momentum-api/scripts/test_database.sh start`), add `MOMENTUM_ADMIN_TEST_DATABASE=1`.
