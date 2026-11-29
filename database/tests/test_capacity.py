@@ -31,10 +31,16 @@ def inventory(budget):
     }
 
 
+def headroom(budget):
+    result = capacity.validate(budget)
+    reserved = result["application_peak"] + result["operator"] + result["provider"]
+    return result["ordinary_slots"] - reserved
+
+
 def test_budget_retains_operator_and_migration_slots(budget):
     assert capacity.validate(budget) == {
-        "application_peak": 10,
-        "ordinary_slots": 12,
+        "application_peak": 11,
+        "ordinary_slots": 17,
         "operator": 1,
         "migration": 1,
         "provider": 1,
@@ -46,7 +52,7 @@ def test_budget_retains_operator_and_migration_slots(budget):
     "role", ["litellm", "market_scanner_writer", "momentum_results_reader"]
 )
 def test_larger_pool_cannot_silently_exhaust_server(budget, role):
-    budget["roles"][role] += 1
+    budget["roles"][role] += headroom(budget) + 1
     with pytest.raises(ValueError, match="exceeds"):
         capacity.validate(budget)
 
@@ -59,7 +65,7 @@ def test_live_inventory_must_prove_capacity(budget, mutation):
     if mutation == "hidden":
         observed["full_visibility"] = False
     elif mutation == "provider":
-        observed["unallocated_client_connections"] = 2
+        observed["unallocated_client_connections"] = headroom(budget) + 2
     elif mutation == "superuser":
         observed["roles"]["litellm"]["superuser"] = True
     elif mutation == "role_limit":

@@ -1,4 +1,4 @@
-"""Validate the shared 15-slot budget; live/release checks require full visibility."""
+"""Validate the shared connection budget; live/release checks require full visibility."""
 
 import argparse
 import ast
@@ -114,6 +114,7 @@ def validate_sources(budget, root=ROOT.parent):
         ("market-scanner-adk", 1),
         ("market-scanner-api", 1),
         ("momentum-api", 1),
+        ("momentum-admin-api", 1),
     ):
         path = root / "apps/backend" / component / "src/app/config/settings.py"
         tree = ast.parse(path.read_text())
