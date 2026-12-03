@@ -10,6 +10,7 @@ on:
       - 'apps/backend/market-scanner-adk/src/app/config/settings.py'
       - 'apps/backend/market-scanner-api/src/app/config/settings.py'
       - 'apps/backend/momentum-api/src/app/config/settings.py'
+      - 'apps/backend/momentum-admin-api/src/app/config/settings.py'
       - 'infra/litellm/foundation.tf'
       - '.github/workflows/database-capacity.yml'
   push:
@@ -20,6 +21,7 @@ on:
       - 'apps/backend/market-scanner-adk/src/app/config/settings.py'
       - 'apps/backend/market-scanner-api/src/app/config/settings.py'
       - 'apps/backend/momentum-api/src/app/config/settings.py'
+      - 'apps/backend/momentum-admin-api/src/app/config/settings.py'
       - 'infra/litellm/foundation.tf'
       - '.github/workflows/database-capacity.yml'
   workflow_dispatch:

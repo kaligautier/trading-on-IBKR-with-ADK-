@@ -1,0 +1,53 @@
+name: Momentum admin API
+on:
+  pull_request:
+    paths:
+      - 'apps/backend/momentum-admin-api/**'
+      - 'apps/backend/momentum-api/scripts/test_database.sh'
+      - 'database/**'
+      - '.github/workflows/momentum-admin-api.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/backend/momentum-admin-api/**'
+      - 'apps/backend/momentum-api/scripts/test_database.sh'
+      - 'database/**'
+      - '.github/workflows/momentum-admin-api.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: momentum-admin-api-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/backend/momentum-admin-api
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: '0.12.2'
+          enable-cache: true
+      - run: uv sync --locked --python 3.12
+      - run: uv run --frozen ruff check src
+      - run: uv run --frozen ruff format --check src
+      - run: uv run --frozen mypy src/app
+      - name: Real Liquibase, PostgreSQL and the admin role's effective grants
+        run: |
+          bash ../momentum-api/scripts/test_database.sh start
+          MOMENTUM_ADMIN_TEST_DATABASE=1 uv run --frozen pytest --cov=app --cov-branch --cov-report=term-missing --cov-fail-under=90 -q
+      - name: Clean up owned disposable fixture
+        if: always()
+        run: |
+          if docker container inspect momentum-current-api-test-db >/dev/null 2>&1; then
+            bash ../momentum-api/scripts/test_database.sh stop
+          fi
+      - run: docker build --platform linux/amd64 --tag local/momentum-admin-api:verify .
+      - name: Audit locked runtime dependencies
+        run: |
+          uv export --quiet --frozen --no-dev --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/admin-requirements.txt"
+          uvx --python 3.12 --from pip-audit==2.10.1 pip-audit --disable-pip --no-deps -r "$RUNNER_TEMP/admin-requirements.txt"

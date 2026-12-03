@@ -8,7 +8,7 @@ $budget[0] as $b
 | ($b | summary | .ordinary_slots - .application_peak - .operator - .provider) as $headroom
 | def headroom: $headroom;
   def live($release; $phase): inventory_errors($live; $release; $phase);
-  def sources: source_errors($domains[0]; [$scanner, $reader, $momentum_api]; $litellm);
+  def sources: source_errors($domains[0]; [$scanner, $reader, $momentum_api, $momentum_admin]; $litellm);
   [ {name: "current budget keeps the operator and migration slots", got: ($b | budget_errors + sources), want: []},
     {name: "summary", got: ($b | summary),
      want: {application_peak: 11, ordinary_slots: 17, operator: 1, migration: 1, provider: 1, migration_mode: "offline"}},
@@ -46,13 +46,13 @@ $budget[0] as $b
        want: ["Migration connections must drain before runtime"]},
       {name: "migration without pause", got: ($b | inventory_errors($migrating | .ingress_and_dispatch_paused = false; []; "migration")),
        want: ["Pause every application before offline migration"]}),
-    {name: "scanner pool growth", got: ($b | source_errors($domains[0]; [$scanner | sub("default=1"; "default=2") | sub("le=1"; "le=2"), $reader, $momentum_api]; $litellm)),
+    {name: "scanner pool growth", got: ($b | source_errors($domains[0]; [$scanner | sub("default=1"; "default=2") | sub("le=1"; "le=2"), $reader, $momentum_api, $momentum_admin]; $litellm)),
      want: ["Configured pool exceeds the shared allocation"]},
-    {name: "missing pool setting", got: ($b | source_errors($domains[0]; ["", $reader, $momentum_api]; $litellm)),
+    {name: "missing pool setting", got: ($b | source_errors($domains[0]; ["", $reader, $momentum_api, $momentum_admin]; $litellm)),
      want: ["Configured pool exceeds the shared allocation"]},
-    {name: "domain role drift", got: ($b | source_errors($domains[0] | .momentum.runtime_roles.momentum_results_writer = 3; [$scanner, $reader, $momentum_api]; $litellm)),
+    {name: "domain role drift", got: ($b | source_errors($domains[0] | .momentum.runtime_roles.momentum_results_writer = 3; [$scanner, $reader, $momentum_api, $momentum_admin]; $litellm)),
      want: ["Domain role limits differ from the capacity budget"]},
-    {name: "litellm pool growth", got: ($b | source_errors($domains[0]; [$scanner, $reader, $momentum_api]; $litellm | sub("database_connection_pool_limit(?<s>\\s*)=\\s*1"; "database_connection_pool_limit = 2"))),
+    {name: "litellm pool growth", got: ($b | source_errors($domains[0]; [$scanner, $reader, $momentum_api, $momentum_admin]; $litellm | sub("database_connection_pool_limit(?<s>\\s*)=\\s*1"; "database_connection_pool_limit = 2"))),
      want: ["LiteLLM pools differ from the shared allocation"]} ] as $cases
 | [$cases[] | select(.got != .want)]
 | if length == 0 then "PASS: \($cases | length) capacity cases" else "\(tojson)\n" | halt_error(1) end

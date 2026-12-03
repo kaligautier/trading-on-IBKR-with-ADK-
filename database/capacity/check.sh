@@ -14,6 +14,7 @@ inputs=(-L "$root/database/capacity"
   --rawfile scanner "$root/apps/backend/market-scanner-adk/src/app/config/settings.py"
   --rawfile reader "$root/apps/backend/market-scanner-api/src/app/config/settings.py"
   --rawfile momentum_api "$root/apps/backend/momentum-api/src/app/config/settings.py"
+  --rawfile momentum_admin "$root/apps/backend/momentum-admin-api/src/app/config/settings.py"
   --rawfile litellm "$root/infra/litellm/foundation.tf")
 if [[ ${1:-} == --test ]]; then
   exec jq -n -r "${inputs[@]}" -f "$root/database/capacity/tests.jq"
